@@ -1,4 +1,4 @@
-#if HAS_TFT && defined(VIEW_320x240) || defined(VIEW_240x320)
+#if HAS_TFT && (defined(VIEW_320x240) || defined(VIEW_240x320) || defined(VIEW_410x502))
 
 #include "graphics/view/TFT/TFTView_320x240.h"
 #include "Arduino.h"
@@ -554,8 +554,14 @@ void TFTView_320x240::apply_hotfix(void)
     uint32_t h = lv_display_get_horizontal_resolution(displaydriver->getDisplay());
     uint32_t v = lv_display_get_vertical_resolution(displaydriver->getDisplay());
 
-    // resize buttons on larger display (assuming 480x480)
-    if (h > 320 && v > 320) {
+    // resize buttons on larger display
+    if (h >= 400 && h <= 420 && v >= 480 && v <= 520) {
+        lv_obj_t *button[] = {objects.home_button,     objects.nodes_button, objects.groups_button,
+                              objects.messages_button, objects.map_button,   objects.settings_button};
+        for (int i = 0; i < 6; i++) {
+            lv_obj_set_size(button[i], 60, 60);
+        }
+    } else if (h > 320 && v > 320) {
         lv_obj_t *button[] = {objects.home_button,     objects.nodes_button, objects.groups_button,
                               objects.messages_button, objects.map_button,   objects.settings_button};
         for (int i = 0; i < 6; i++) {
@@ -653,6 +659,55 @@ void TFTView_320x240::apply_hotfix(void)
 
     lv_obj_add_style(objects.settings_backup_checkbox, &style_radio, LV_PART_INDICATOR);
     lv_obj_add_style(objects.settings_restore_checkbox, &style_radio, LV_PART_INDICATOR);
+
+#ifdef T_WATCH_ULTRA
+    // Round all screens to match the watch's AMOLED corner shape.
+    // Set screen bg to black (simulates AMOLED off-pixels outside the rounded area).
+    // clip_corner clips children but not the screen's own bg fill, so we need
+    // the bg to be black and use padding to keep content in the visible zone.
+    lv_obj_t *rounded_screens[] = {objects.main_screen, objects.boot_screen, objects.lock_screen,
+                                    objects.blank_screen, objects.calibration_screen};
+    for (auto *scr : rounded_screens) {
+        if (scr) {
+            lv_obj_set_style_bg_color(scr, lv_color_black(), LV_PART_MAIN | LV_STATE_DEFAULT);
+            // Screen radius clips ALL children to the rounded shape.
+            // Asymmetric padding: keep TOP/BOTTOM padding so the bars don't
+            // sit deep in the corner curve; zero out L/R so body content can
+            // extend close to the side edges. The bars use their own L/R
+            // padding (below) to keep their content clear of the corner curve.
+            lv_obj_set_style_radius(scr, 100, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_clip_corner(scr, true, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_top(scr, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_bottom(scr, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_left(scr, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_right(scr, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+    }
+    // Round all top header bars to match screen shape. They keep modest L/R
+    // padding (68px) since they typically have just a title + a few icons.
+    lv_obj_t *rounded_top_bars[] = {
+        objects.top_panel,                  objects.top_setup_panel,
+        objects.top_nodes_panel,            objects.top_groups_panel,
+        objects.top_group_chat_panel,       objects.top_settings_panel,
+        objects.top_advanced_settings_panel, objects.top_map_panel,
+        objects.top_chats_panel,            objects.top_messages_panel,
+        objects.top_node_search_panel,      objects.top_mesh_detector_panel,
+        objects.top_signal_scanner_panel,   objects.top_trace_route_panel,
+        objects.top_neighbors_panel,        objects.top_statistics_panel,
+        objects.top_packet_log_panel,       objects.top_node_options_panel};
+    for (auto *bar : rounded_top_bars) {
+        if (bar) {
+            lv_obj_set_style_radius(bar, 100, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_left(bar, 68, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_right(bar, 68, LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+    }
+    // Bottom nav bar: extra L/R padding (136px) to push the corner-most icons
+    // (home and settings) further inward, well clear of the glass curve.
+    lv_obj_set_style_radius(objects.button_panel, 100, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_left(objects.button_panel, 136, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_right(objects.button_panel, 136, LV_PART_MAIN | LV_STATE_DEFAULT);
+#endif
 }
 
 void TFTView_320x240::updateTheme(void)
